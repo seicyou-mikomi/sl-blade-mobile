@@ -3,7 +3,7 @@
    - 등록은 index.html에서 https(또는 localhost) 보안 컨텍스트일 때만 한다. */
 'use strict';
 
-var SHELL_CACHE = 'sl-blade-shell-v1';
+var SHELL_CACHE = 'sl-blade-shell-v2';
 var SHELL = [
   './index.html',
   './style.css',

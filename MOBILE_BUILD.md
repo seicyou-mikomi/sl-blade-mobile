@@ -10,7 +10,8 @@
 | 모바일 터치 조작(`mobile.js` + `mobile.css`) | 완료 · 헤드리스 Chromium 터치 에뮬레이션으로 동작 확인 |
 | 반응형 HUD · 대화/메뉴/악기/카드 모바일 보정 | 완료 · 모바일 가로/세로 뷰포트 스크린샷·겹침 검사로 확인 |
 | PWA `manifest.json`, 아이콘(`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), `sw.js` (앱 셸 최소 캐시) | 완료 · 서비스 워커 등록·앱 셸 오프라인 로딩 확인 |
-| 이미지(`c/`, `art/`, `fx/`, `w/`, `big/`, `heroes/`, `p/`) WebP 최적화 | 완료(Pillow로 품질·해상도 조정, 알파 채널 유지) |
+| 이미지(`c/`, `art/`, `fx/`, `w/`, `big/`, `heroes/`, `p/`) WebP 최적화 | 완료(해상도 축소 + Pillow WebP 재인코딩, 알파 채널 유지) |
+| 모바일 메모리 경량화(디코딩 RGBA 1,598MB → 439MB, 최대 이미지 폭 4,000px 이하) | 완료(스프라이트 시트 0.5× 축소 + `cel()`/`im()` 의 `sc` 배율 상수로 프레임 상수 대응) |
 | 음악(`music/*.mp3`) 비트레이트 조정 | 완료(ffmpeg, 192kbps → 96kbps) |
 | **APK 직접 컴파일** | **미실시** – 이 작업 환경에는 Java/JDK·Gradle·Android SDK·adb가 없었습니다. `capacitor.config.json`과 이 문서의 빌드 절차만 준비했습니다. |
 | 실기기(안드로이드/아이폰)에서의 손가락 터치 테스트 | 미실시 – Chromium 헤드리스 터치 에뮬레이션으로 대체 검증했습니다. |
@@ -127,15 +128,21 @@ cd android && ./gradlew assembleDebug
 | `capacitor.config.json` | Capacitor APK 빌드 예시 설정 |
 | `MOBILE_BUILD.md` | 이 문서 |
 
-원본 게임 스크립트(`game.js`, `ui.js`, `data*.js`, `world.js`, `boss.js`, `five.js`, `fish.js`, `card.js`, `cut.js`, `ult.js`, `pv.js`, `sound.js`, `sfx.js`, `inst.js`, `logo.js`, `grid.js`, `fx3d.js`)는
+원본 게임 스크립트(`data*.js`, `world.js`, `boss.js`, `five.js`, `fish.js`, `card.js`, `cut.js`, `ult.js`, `pv.js`, `sound.js`, `sfx.js`, `inst.js`, `logo.js`, `grid.js`, `fx3d.js`)는
 **한 글자도 수정하지 않았습니다.** PC 키보드·마우스 조작과 게임 로직·에셋 경로가 그대로 유지됩니다.
+(모바일 메모리 경량화를 위해 `game.js`의 이미지 로더 `im()`/프레임 그리기 `cel()`에 소스 배율 `sc`(0.5)만 추가했고,
+`ui.js`의 펫 아이콘 프레임 상수와 `w/`·`art/`·`c/`·`fx/`·`big/`·`heroes/` 이미지 해상도만 줄였습니다.)
 
 ## 5) 알려진 한계
 
 - 이 환경에서 실기기 터치(멀티터치 감도, 손가락 크기, iOS Safari 오디오 잠금 해제 등)는 직접 확인하지 못했습니다.
   Chromium 헤드리스 + CDP 터치 이벤트로 조이스틱·동시 버튼·모드 전환을 검증했습니다.
-- `art/sj.webp`, `art/*.webp`(캐릭터 스프라이트 시트), `art/mobs*.webp`, `c/*.webp`는 게임 코드가 프레임 픽셀 크기(예: 290×280, 400×340, 400×380, 560×480)를 상수로 잘라 쓰기 때문에
-  **해상도는 그대로 두고 WebP 품질만 낮춰** 용량을 줄였습니다. (해상도를 줄이면 스프라이트가 깨집니다.)
+- 안드로이드 폰 크롬에서 1.6GB 디코딩 메모리 초과(OOM)로 탭이 크래시해, 스프라이트/배경 해상도를 줄였습니다.
+  - `c/*.webp` 0.5× (4640×840 → 2320×420, 보스 6720×1920 → 3360×960), `art/sj·mobs*·run·walk·idle·attack` 0.5×,
+    `fx/*` 0.5× (600×600), `w/` 배경 0.5× (1440×720) 등 → 전체 디코딩 RGBA 1,598MB → 439MB, 최대 4,000px.
+  - 프레임을 원본 픽셀 상수로 잘라 쓰는 코드는 `im()`이 붙여 주는 `a.sc`(0.5)를 `cel()`이 곱해 쓰므로
+    호출부 상수(예: 400×340, 560×480, 300×290)는 그대로 두어도 프레임이 정확히 맞습니다.
+  - `big/`는 최대 변 512px, `heroes/`는 256px, `art/grove*`는 768px로 줄였고 `p/`(소품)·`art/mini*`는 그대로입니다.
 - Google Fonts / jsDelivr Pretendard 외부 링크는 그대로 두었습니다. 오프라인일 때는 로드에 실패하고
   `style.css`에 정의된 시스템 폰트 폴백으로 표시됩니다(게임 동작에는 영향 없음).
 - 서비스 워커는 `https://` 또는 `http://localhost`·`127.0.0.1`에서만 등록됩니다.
